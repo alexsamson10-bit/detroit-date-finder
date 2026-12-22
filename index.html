@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Date Finder</title><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png"><meta name="theme-color" content="#0c5f63"><meta name="apple-mobile-web-app-title" content="Date Finder"><meta name="robots" content="noindex">
+<style>:root{color-scheme:dark}*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;min-height:100dvh;display:grid;place-items:center;padding:24px;background:#0c5f63;color:#f3fbf9;font:17px/1.5 "Helvetica Neue",Arial,sans-serif}
+form{width:100%;max-width:340px;display:grid;gap:14px}h1{margin:0;font-size:32px;line-height:1.1}p{margin:0}input,button{font:inherit;width:100%;min-height:50px;border-radius:10px;border:0;padding:0 14px}input{background:#fff;color:#10292b}button{background:#ff8a4c;color:#10292b;font-weight:700}button:disabled{opacity:.6}:focus-visible{outline:3px solid #fff;outline-offset:2px}#m{min-height:1.5em}</style></head>
+<body><form id="f" hidden><h1>Find a date near you</h1><label for="c">Enter our passcode. You only need it the first time.</label><input id="c" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" required><button id="b">Open</button><p id="m" role="alert"></p></form>
+<script>
+const SALT="3vf9tUPohnD+hjCvCvZJFw==",bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)),el=i=>document.getElementById(i),nf=window.fetch.bind(window);
+if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+const open_=async(k,f)=>{const r=await nf(f);if(!r.ok)throw Error("net");const b=new Uint8Array(await r.arrayBuffer());return crypto.subtle.decrypt({name:"AES-GCM",iv:b.slice(0,12)},k,b.slice(12))};
+async function start(raw){const k=await crypto.subtle.importKey("raw",raw,"AES-GCM",false,["decrypt"]),html=new TextDecoder().decode(await open_(k,"app.bin"));
+ window.fetch=(u,o)=>u==="events.json"?open_(k,"events.bin").then(b=>new Response(b)):nf(u,o);
+ document.open();document.write(html);document.close()}
+const bad=x=>x.message==="net"||x instanceof TypeError,ask=t=>{el("f").hidden=false;el("b").disabled=false;el("m").textContent=t||""};
+async function unlock(code){const p=await crypto.subtle.importKey("raw",new TextEncoder().encode(code.trim().toLowerCase()),"PBKDF2",false,["deriveBits"]);
+ const raw=new Uint8Array(await crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",salt:bytes(SALT),iterations:600000},p,256));
+ const s=btoa(String.fromCharCode(...raw));await start(raw);try{localStorage.setItem("ddf-key",s)}catch{}}
+const tryCode=async c=>{try{await unlock(c)}catch(x){ask(bad(x)?"Couldn't load. Check your connection and try again.":"That passcode didn't work. Check it and try again.")}};
+el("f").onsubmit=e=>{e.preventDefault();el("b").disabled=true;el("m").textContent="Opening";tryCode(el("c").value)};
+(async()=>{const h=decodeURIComponent(location.hash.slice(1));if(h)return tryCode(h);
+ let s=null;try{s=localStorage.getItem("ddf-key")}catch{}if(!s)return ask();
+ try{await start(bytes(s))}catch(x){ask(bad(x)?"Couldn't load. Check your connection and reopen the app.":"The passcode changed. Enter the new one.")}})();
+</script></body></html>
